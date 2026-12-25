@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checagem de remédios</title>
+<meta name="claude:search" content="Verificador de alergias e interações medicamentosas com apoio de IA. A pessoa informa alergias, remédios em uso e o que pensa em tomar, e recebe os alertas. Ferramenta de apoio, não substitui médico ou farmacêutico.">
+<style>
+:root{--bg:#f6f7f5;--card:#fff;--fg:#17211d;--mut:#5d6b64;--line:#d9dfdb;--ac:#0f6b53;--red:#b3261e;--amb:#8a5a00;--blue:#235a97}
+@media (prefers-color-scheme:dark){:root{--bg:#101513;--card:#19201d;--fg:#e8eeea;--mut:#9dada5;--line:#2e3934;--ac:#4cc3a0;--red:#ff8a80;--amb:#f0bd5a;--blue:#8cbcf2}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding:20px 16px 48px}
+h1{font-size:1.5rem;margin:0 0 4px}
+p{margin:4px 0}.mut{color:var(--mut);font-size:.88rem}
+label{display:block;font-weight:600;margin:14px 0 4px}
+input,textarea,select,button{font:inherit;color:inherit;width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px}
+button{cursor:pointer}
+#go{background:var(--ac);border-color:var(--ac);color:var(--bg);font-weight:700;margin-top:18px}
+button:disabled{opacity:.6;cursor:default}
+.box{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--c,var(--line));border-radius:10px;padding:12px 14px;margin-top:14px}
+h2{font-size:1.1rem;margin:0 0 6px;color:var(--c,var(--fg))}
+h3{font-size:.95rem;margin:12px 0 4px}
+ul{margin:4px 0;padding-left:20px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Checagem de remédios</h1>
+<p class="mut">Apoio à decisão feito por IA, que pode errar ou omitir riscos. Não substitui médico ou farmacêutico. Falta de ar, inchaço no rosto ou na garganta, ou desmaio: ligue 192 (SAMU).</p>
+<form id="f">
+<label for="al">Alergias</label>
+<textarea id="al" rows="2" required placeholder="Ex.: dipirona, penicilina. Ou: nenhuma"></textarea>
+<label for="uso">Remédios em uso</label>
+<textarea id="uso" rows="2" required placeholder="Nome e dose, incluindo suplementos. Ou: nenhum"></textarea>
+<label for="cond">Doenças e condições (opcional)</label>
+<textarea id="cond" rows="2" placeholder="Ex.: asma, doença renal, gestação, amamentação"></textarea>
+<label for="idade">Idade</label>
+<input id="idade" inputmode="numeric" required placeholder="Em anos (ou meses, se bebê)">
+<label for="novo">O que pensa em tomar?</label>
+<input id="novo" required placeholder="Ex.: ibuprofeno 400 mg">
+<button id="go">Analisar</button>
+</form>
+<div id="out" aria-live="polite"></div>
+<p class="mut" style="margin-top:18px">Seus dados ficam salvos neste navegador e são enviados à IA quando você toca em Analisar.</p>
+<button id="clear" type="button">Apagar meus dados</button>
+</main>
+<script>
+const $=id=>document.getElementById(id),ids=['al','uso','cond','idade','novo'],KEY='checagem-v1';
+try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');ids.forEach(i=>{if(d[i])$(i).value=d[i]})}catch(e){}
+let run=0;
+$('f').addEventListener('input',()=>{run++;$('out').textContent='';$('go').disabled=false;
+ try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(ids.map(i=>[i,$(i).value]))))}catch(e){}});
+$('clear').onclick=()=>{run++;ids.forEach(i=>$(i).value='');$('out').textContent='';$('go').disabled=false;try{localStorage.removeItem(KEY)}catch(e){}};
+function el(t,txt,p){const e=document.createElement(t);if(txt)e.textContent=txt;p.appendChild(e);return e}
+function msg(t){$('out').textContent='';el('div',t,$('out')).className='box'}
+const V={nao_tomar:['Não tome sem falar com um médico','--red'],cautela:['Atenção: confirme antes de tomar','--amb'],sem_alerta:['Nenhum alerta importante identificado (não é liberação)','--blue'],incerto:['Não foi possível avaliar','--amb']};
+$('f').onsubmit=async ev=>{
+ ev.preventDefault();
+ const mine=++run;$('go').disabled=true;msg('Analisando…');
+ try{
+  const dados=Object.fromEntries(ids.map(i=>[i,$(i).value.trim()]));
+  const res=await fetch('/api/analisar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dados})});
+  const r=await res.json().catch(()=>({}));
+  if(!res.ok){if(mine===run)msg((r.erro||'Erro no servidor.')+' Nada foi avaliado.');return}
+  if(mine!==run)return;
+  const o=$('out');o.textContent='';
+  const [titulo,cor]=V[r.veredito]||V.incerto;
+  const b=el('div','',o);b.className='box';b.style.setProperty('--c',`var(${cor})`);
+  el('h2',titulo,b);el('p','Analisado: '+(r.principio_ativo||'não identificado'),b).className='mut';el('p',r.resumo,b);
+  [['Alergia','alergia'],['Interações','interacoes'],['Contraindicações','contraindicacoes'],['Sinais de alerta','sinais_de_alerta'],['Informações que faltam','faltam']].forEach(([n,k])=>{
+   if(!Array.isArray(r[k])||!r[k].length)return;el('h3',n,b);const u=el('ul','',b);r[k].forEach(x=>el('li',String(x),u))});
+  el('p','Modelo usado: '+r.modelo,b).className='mut';
+  el('p','Confirme na bula e com um médico ou farmacêutico antes de tomar.',b).className='mut';
+ }catch(e){
+  if(mine===run)msg('Sem conexão com o servidor. Nada foi avaliado.');
+ }finally{if(mine===run)$('go').disabled=false}
+};
+</script>
+</body>
+</html>
