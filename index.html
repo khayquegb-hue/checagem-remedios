@@ -26,6 +26,7 @@ button:disabled{opacity:.6;cursor:default}
 h2{font-size:1.1rem;margin:0 0 6px;color:var(--c,var(--fg))}
 h3{font-size:.95rem;margin:12px 0 4px}
 ul{margin:4px 0;padding-left:20px}
+summary{cursor:pointer;font-weight:600;margin:12px 0 4px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -77,8 +78,14 @@ $('f').onsubmit=async ev=>{
   const [titulo,cor]=V[r.veredito]||V.incerto;
   const b=el('div','',o);b.className='box';b.style.setProperty('--c',`var(${cor})`);
   el('h2',titulo,b);el('p','Analisado: '+(r.principio_ativo||'não identificado'),b).className='mut';el('p',r.resumo,b);
-  [['Alergia','alergia'],['Interações','interacoes'],['Contraindicações','contraindicacoes'],['Sinais de alerta','sinais_de_alerta'],['Informações que faltam','faltam']].forEach(([n,k])=>{
-   if(!Array.isArray(r[k])||!r[k].length)return;el('h3',n,b);const u=el('ul','',b);r[k].forEach(x=>el('li',String(x),u))});
+  const lista=(n,l,p)=>{if(!Array.isArray(l)||!l.length)return;el('h3',n,p);const u=el('ul','',p);l.forEach(x=>el('li',String(x),u))};
+  if(r.o_que_fazer){el('h3','O que fazer',b);el('p',r.o_que_fazer,b)}
+  (Array.isArray(r.evitar)?r.evitar:[]).forEach(e=>e&&lista('Alergia a '+e.alergia+': não tome, por exemplo',e.remedios,b));
+  if(Array.isArray(r.evitar)&&r.evitar.length)el('p','São só exemplos, a lista não é completa. Sempre mostre a alergia ao farmacêutico e leia a bula.',b).className='mut';
+  lista('Procure ajuda se sentir',r.sinais_de_alerta,b);
+  lista('Faltou informar',r.faltam,b);
+  const d=el('details','',b);el('summary','Ver detalhes técnicos',d);
+  [['Alergia','alergia'],['Interações','interacoes'],['Contraindicações','contraindicacoes']].forEach(([n,k])=>lista(n,r[k],d));
   el('p','Modelo usado: '+r.modelo,b).className='mut';
   el('p','Confirme na bula e com um médico ou farmacêutico antes de tomar.',b).className='mut';
  }catch(e){
